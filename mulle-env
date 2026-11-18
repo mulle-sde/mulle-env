@@ -518,13 +518,13 @@ env::lock_existing_directory()
       env::exekutor_no_stderr rmdir "${stale_lockdir}" || :
       if [ ${age} -ge ${stale_seconds} ]
       then
-         log_warning "$$ detected stale lock \"${lockdir}\" (${age}s old) and broke it"
+         log_warning "$$ breaking lock \"${lockdir}\" after ${age}s. Another mulle-sde command may still be running. Avoid parallel mulle-sde commands."
          return 3
       fi
 
       wait_seconds=$((stale_seconds - age))
       [ ${wait_seconds} -lt 1 ] && wait_seconds=1
-      log_warning "$$ contested lock \"${lockdir}\" was younger than ${stale_seconds}s (${age}s), waiting ${wait_seconds}s before retry"
+      log_warning "$$ lock \"${lockdir}\" is ${age}s old, waiting ${wait_seconds}s. Another mulle-sde command may still be running."
       env::exekutor_no_stderr rmdir "${lockdir}" || :
       sleep "${wait_seconds}"
    done

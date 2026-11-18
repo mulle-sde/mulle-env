@@ -340,10 +340,12 @@ env::plugin::mulle::setup_tools()
    # local copystyle="${4:-tool}"
    # local optional="$5"
    (
+      env::tool::link_mulle_tool "mulle-ai"         "${bindir}" "" "tool" "optional" &&
       env::tool::link_mulle_tool "mulle-craft"      "${bindir}" "${libexecdir}" &&
       env::tool::link_mulle_tool "mulle-dispense"   "${bindir}" "${libexecdir}" &&
       env::tool::link_mulle_tool "mulle-domain"     "${bindir}" "${libexecdir}" &&
       env::tool::link_mulle_tool "mulle-fetch"      "${bindir}" "${libexecdir}" &&
+      env::tool::link_mulle_tool "mulle-howto"      "${bindir}" "${libexecdir}" "tool" "optional" &&
       env::tool::link_mulle_tool "mulle-make"       "${bindir}" "${libexecdir}" &&
       env::tool::link_mulle_tool "mulle-match"      "${bindir}" "${libexecdir}" &&
       env::tool::link_mulle_tool "mulle-menu"       "${bindir}"                 &&
