@@ -24,7 +24,7 @@ set( CPACK_STRIP_FILES false)
 set( CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/mulle-sde/${PROJECT_NAME}")
 # not strictly required
 
-set( CPACK_DEBIAN_PACKAGE_DEPENDS "mulle-bashfunctions")
+set( CPACK_DEBIAN_PACKAGE_DEPENDS "mulle-bashfunctions (>= 6.9.0)")
 
 # stuff needed for RPM
 

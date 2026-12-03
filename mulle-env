@@ -442,7 +442,6 @@ function env::exekutor_no_stderr()
 #
 # returns 0 : locked successfully
 # return  1 : locked successfully after a timeout
-# return  2 : failed to lock
 # return  3 : stale lock overridden
 #
 env::lock_existing_directory()
@@ -450,84 +449,29 @@ env::lock_existing_directory()
    log_entry "env::lock_existing_directory" "$@"
 
    local directory="$1"
+   local lockdir
+   local stale_seconds
 
    [ -d "${directory}" ] || fail "directory \"${directory}\" must exist"
-
-   local lockdir
 
    env::r_lock_dir "${directory}"
    lockdir="${RVAL}"
 
-   if env::exekutor_no_stderr mkdir "${lockdir}"
+   if [ "${MULLE_FLAG_EXEKUTOR_DRY_RUN:-}" = 'YES' ]
    then
-      log_debug "$$ created \"${lockdir}\" immediately" 
       return 0
    fi
 
-   log_verbose "$$ waiting for other process to release \"${lockdir}\""
+   include "lock"
 
-   local current_time
-   local elapsed
-   local stale_seconds='15'
-   local wait_seconds
-   local creation_time
-   local stale_lockdir
-   local age
+   stale_seconds="${MULLE_ENV_LOCK_STALE_SECONDS:-15}"
+   case "${stale_seconds}" in
+      ''|*[!0-9]*)
+         stale_seconds='15'
+      ;;
+   esac
 
-   while :
-   do
-      if env::exekutor_no_stderr mkdir "${lockdir}"
-      then
-         log_verbose "$$ created \"${lockdir}\""
-         return 1
-      fi
-
-      creation_time="`modification_timestamp "${lockdir}" `"
-      [ -z "${creation_time}" ] && creation_time="$(date +%s)"
-
-      current_time=$(date +%s)
-      elapsed=$((current_time - creation_time))
-      if [ ${elapsed} -lt ${stale_seconds} ]
-      then
-         wait_seconds=$((stale_seconds - elapsed))
-         [ ${wait_seconds} -lt 1 ] && wait_seconds=1
-         log_info "$$ waiting ${wait_seconds}s for contested lock \"${lockdir}\""
-         sleep "${wait_seconds}"
-         continue
-      fi
-
-      stale_lockdir="${lockdir}.stale.${BASHPID:-$$}.${current_time}"
-
-      if ! env::exekutor_no_stderr mv "${lockdir}" "${stale_lockdir}"
-      then
-         sleep 0.025
-         continue
-      fi
-
-      if ! env::exekutor_no_stderr mkdir "${lockdir}"
-      then
-         env::exekutor_no_stderr rmdir "${stale_lockdir}" || :
-         sleep 0.025
-         continue
-      fi
-
-      creation_time="`modification_timestamp "${stale_lockdir}" `"
-      [ -z "${creation_time}" ] && creation_time="${current_time}"
-      current_time=$(date +%s)
-      age=$((current_time - creation_time))
-      env::exekutor_no_stderr rmdir "${stale_lockdir}" || :
-      if [ ${age} -ge ${stale_seconds} ]
-      then
-         log_warning "$$ breaking lock \"${lockdir}\" after ${age}s. Another mulle-sde command may still be running. Avoid parallel mulle-sde commands."
-         return 3
-      fi
-
-      wait_seconds=$((stale_seconds - age))
-      [ ${wait_seconds} -lt 1 ] && wait_seconds=1
-      log_warning "$$ lock \"${lockdir}\" is ${age}s old, waiting ${wait_seconds}s. Another mulle-sde command may still be running."
-      env::exekutor_no_stderr rmdir "${lockdir}" || :
-      sleep "${wait_seconds}"
-   done
+   lock::acquire "${lockdir}" "${stale_seconds}"
 }
 
 
@@ -536,16 +480,19 @@ env::unlock_existing_directory()
    log_entry "env::unlock_existing_directory" "$@"
 
    local directory="$1"
-
    local lockdir
 
    env::r_lock_dir "${directory}"
    lockdir="${RVAL}"
 
-   [ -d "${lockdir}" ] || return 0
+   if [ "${MULLE_FLAG_EXEKUTOR_DRY_RUN:-}" = 'YES' ]
+   then
+      return 0
+   fi
 
-   env::exekutor_no_stderr rmdir "${lockdir}" || log_warning "Could not remove \"${lockdir}\""
-   log_debug "$$ removed \"${lockdir}\""
+   include "lock"
+
+   lock::release "${lockdir}"
 }
 
 
@@ -928,8 +875,9 @@ check your tool list.
       ;;
 
       1|2)
-         # if we locked after a timeout, or couldn't lock in time, assume
-         # another process is setting this up and don't mutate concurrently
+         # if we locked after a timeout, release again but don't mutate
+         # concurrently with the process that is setting this up
+         env::unlock_existing_directory "${vardir}"
          return
       ;;
    esac
@@ -942,8 +890,9 @@ check your tool list.
       ;;
 
       1|2)
-         # if we locked after a timeout, or couldn't lock in time, assume
-         # another process is setting this up and don't mutate concurrently
+         # if we locked after a timeout, release again but don't mutate
+         # concurrently with the process that is setting this up
+         env::unlock_existing_directory "${MULLE_ENV_VAR_DIR}"
          env::unlock_existing_directory "${vardir}"
          return
       ;;

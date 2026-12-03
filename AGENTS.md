@@ -41,6 +41,7 @@ Runtime and test dependencies:
 
 * [mulle-bashfunctions](https://github.com/mulle-sde/mulle-bashfunctions)
   must be on the `PATH` (`mulle-bashfunctions libexec-dir` must resolve).
+  Version 6.9.0 or later is required for the shared lock implementation.
   Install it via the mulle-sde developer setup or a package manager.
 * `bash` and, for the full test matrix, `zsh`.
 
