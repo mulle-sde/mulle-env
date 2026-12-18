@@ -150,7 +150,7 @@ mulle-env uses `env` to restrict the environment of the subshell to a minimal
 set of values. With `env -i bash -c env` you can see the restricted environment
 
 ``` bash
-PWD=/home/src/srcS/mulle-env
+PWD=/home/me/mulle-env
 SHLVL=1
 _=/usr/bin/env
 ```
